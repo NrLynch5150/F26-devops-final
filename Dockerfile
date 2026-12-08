@@ -2,12 +2,10 @@ FROM node:24.22-slim
 
 WORKDIR /F26-devops-final
 
-COPY server.js .
+COPY . .
 
-COPY package.json .
+RUN npm ci
 
-COPY package-lock.json .
-
-RUN npm install express
+EXPOSE 3000
 
 CMD ["node", "server.js"]
