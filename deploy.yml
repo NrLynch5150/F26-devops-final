@@ -1,10 +1,22 @@
+---
+# Installs Docker CE, clones a Git repository, and builds a Docker image from it.
+# Targets Debian/Ubuntu hosts.
+#
+# Requirements on the control node:
+#   ansible-galaxy collection install community.docker
+#
+# Usage:
+#   ansible-playbook -i inventory.ini docker_build.yml
+#   ansible-playbook -i inventory.ini docker_build.yml \
+#     -e repo_version=main -e image_tag=v1
+
 - name: Install Docker, clone repo, and build image
   hosts: all
   become: true
 
   vars:
     repo_url: "https://github.com/NrLynch5150/F26-devops-final.git"
-    repo_version: "master"
+    repo_version: "main"
     repo_dest: "/opt/app"
     dockerfile: "Dockerfile"        # relative to repo_dest
     image_name: "url-shortener"
@@ -13,8 +25,11 @@
     docker_arch_map:
       x86_64: amd64
       aarch64: arm64
-    docker_arch: "{{ docker_arch_map[ansible_architecture] | default('amd64') }}"
-    docker_distro: "{{ ansible_distribution | lower }}"
+    docker_arch: "{{ docker_arch_map[ansible_facts['architecture']] | default('amd64') }}"
+    docker_distro: "{{ ansible_facts['distribution'] | lower }}"
+    container_name: "url-shortener"
+    host_port: 3000                 # port exposed on the VM
+    container_port: 3000            # port the app listens on inside the container
 
   tasks:
     # ---------- Docker installation ----------
@@ -46,7 +61,7 @@
         repo: >-
           deb [arch={{ docker_arch }} signed-by=/etc/apt/keyrings/docker.asc]
           https://download.docker.com/linux/{{ docker_distro }}
-          {{ ansible_distribution_release }} stable
+          {{ ansible_facts['distribution_release'] }} stable
         filename: docker
         state: present
 
@@ -100,3 +115,23 @@
     - name: Show build result
       ansible.builtin.debug:
         msg: "Image {{ image_name }}:{{ image_tag }} is ready (id: {{ image_build.image.Id | default('n/a') }})"
+
+    # ---------- Run container ----------
+    - name: Run the container
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        image: "{{ image_name }}:{{ image_tag }}"
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "{{ host_port }}:{{ container_port }}"
+        recreate: "{{ image_build.changed }}"   # replace the container when the image was rebuilt
+
+    - name: Wait for the app to respond
+      ansible.builtin.uri:
+        url: "http://localhost:{{ host_port }}/"
+        status_code: [200, 301, 302, 404]   # any HTTP response means the app is up
+      register: app_check
+      retries: 10
+      delay: 3
+      until: app_check.status is defined and app_check.status > 0
