@@ -4,7 +4,7 @@
 
   vars:
     repo_url: "https://github.com/NrLynch5150/F26-devops-final.git"
-    repo_version: "main"
+    repo_version: "master"
     repo_dest: "/opt/app"
     dockerfile: "Dockerfile"        # relative to repo_dest
     image_name: "url-shortener"
