@@ -1,15 +1,3 @@
----
-# Installs Docker CE, clones a Git repository, and builds a Docker image from it.
-# Targets Debian/Ubuntu hosts.
-#
-# Requirements on the control node:
-#   ansible-galaxy collection install community.docker
-#
-# Usage:
-#   ansible-playbook -i inventory.ini docker_build.yml
-#   ansible-playbook -i inventory.ini docker_build.yml \
-#     -e repo_version=main -e image_tag=v1
-
 - name: Install Docker, clone repo, and build image
   hosts: all
   become: true
